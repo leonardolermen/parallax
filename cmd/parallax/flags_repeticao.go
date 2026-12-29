@@ -35,6 +35,7 @@ func registrarFlagsRepeticao(fs *flag.FlagSet, cfg *repeticao.Config) (capture *
 	fs.Float64Var(&cfg.PercentualLatencia, "latency-pct", cfg.PercentualLatencia, "aumento percentual do p95")
 	fs.Float64Var(&cfg.MinimoLatenciaMs, "latency-min-ms", cfg.MinimoLatenciaMs, "aumento mínimo do p95 em ms")
 	fs.Float64Var(&cfg.LimiteAbsolutoMs, "latency-max-ms", cfg.LimiteAbsolutoMs, "teto absoluto do p95 em ms; 0 desativa")
+	fs.IntVar(&cfg.AmostrasLatencia, "latency-samples", cfg.AmostrasLatencia, "medições por lado para confirmar uma suspeita de latência")
 	fs.BoolVar(&cfg.PermitirInseguros, "allow-unsafe", false, "repetir também métodos inseguros")
 	fs.Int64Var(&cfg.MaxCorpo, "max-body", cfg.MaxCorpo, "máximo de bytes por resposta; excesso gera comparação incompleta")
 	headers = &cabecalhosReplay{valores: make(http.Header)}

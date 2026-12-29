@@ -1,7 +1,6 @@
 package exploracao
 
 import (
-	"bufio"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -94,16 +93,17 @@ func rotasDoArquivo(caminho string) []Rota {
 	if err != nil || info.Size() > maxArquivoCodigo {
 		return nil
 	}
-	f, err := os.Open(caminho)
+	conteudo, err := os.ReadFile(caminho)
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	codigo := string(conteudo)
 	var rotas []Rota
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), maxArquivoCodigo)
-	for sc.Scan() {
-		rotas = append(rotas, RotasDaLinha(sc.Text())...)
+	if ext := strings.ToLower(filepath.Ext(caminho)); ext == ".java" || ext == ".kt" {
+		rotas, codigo = rotasSpring(codigo)
+	}
+	for _, linha := range strings.Split(codigo, "\n") {
+		rotas = append(rotas, RotasDaLinha(linha)...)
 	}
 	return rotas
 }

@@ -168,7 +168,9 @@ De onde vêm as rotas:
 
 - **Código (`--source`, repetível):** as linhas que registram rota com o
   caminho escrito como texto: `HandleFunc("GET /x/{id}")` (Go), `app.get('/x/:id')`
-  (Express), `@app.route("/x/<id>")` (Flask), `@GetMapping("/x/{id}")` (Spring),
+  (Express), `@app.route("/x/<id>")` (Flask), `@GetMapping("/x/{id}")` (Spring,
+  somado ao `@RequestMapping` da classe; com constante de outro arquivo no
+  caminho, a rota fica de fora),
   `path()` (Django) e as chamadas do frontend (`fetch('/api/x')`,
   `` fetch(`/api/x/${id}`) ``). Linhas de POST, PUT, PATCH e DELETE ficam de
   fora, assim como testes, `node_modules`, `vendor` e pastas ocultas. Um
@@ -251,6 +253,7 @@ O arquivo de saída é sobrescrito se existir, mas não pode ser a própria capt
 | `--latency-pct` | `50` | aumento percentual do p95 que precisa ser ultrapassado |
 | `--latency-min-ms` | `20` | aumento mínimo do p95, em ms, junto com o percentual |
 | `--latency-max-ms` | `0` | teto absoluto do p95 da candidata, em ms; `0` desativa |
+| `--latency-samples` | `20` | medições de cada lado para confirmar uma suspeita de latência |
 | `--allow-unsafe` | `false` | permite métodos além de GET, HEAD e OPTIONS |
 | `--header` | nenhum | `Nome: valor` para ambos os destinos, substitui o cabeçalho capturado; repetível |
 | `--max-body` | `1048576` (1 MiB) | limite de bytes lidos por resposta, inclusive após descompactar gzip |
@@ -304,6 +307,19 @@ ULIDs e hexadecimais de 16 ou mais caracteres viram `{id}` (ex.: `GET /orders/{i
 A query não separa endpoints. Só entram nos percentis pares completos e sem
 erro de transporte; o cálculo usa nearest-rank (posição `ceil(p/100 × n)`
 nas amostras ordenadas).
+
+A primeira passada só levanta suspeitas, porque costuma ter uma amostra por
+rota e pega o serviço frio (uma JVM recém-iniciada, por exemplo). É suspeito o
+endpoint cujo p95 da candidata chega a `--latency-min-ms` ou passa do teto.
+Cada suspeito é chamado de novo, 5 vezes de aquecimento (descartadas) e
+`--latency-samples` vezes medidas em cada lado, alternando quem vai primeiro, e
+a regra abaixo vale para essas medições. Endpoint que respondeu 5xx fica fora
+da regra de latência: o tempo é o da falha, que já tem o próprio achado. O p50/p95 global continua sendo o da
+primeira passada. Só GET, HEAD e OPTIONS são chamados de novo: um POST liberado
+por `--allow-unsafe` nunca recebe envio extra e só é julgado se a própria
+captura tiver amostras suficientes. Suspeita que não deu para confirmar (método
+inseguro, ou status diferente na remedição, como 429) aparece no laudo e em
+`latencia_inconclusiva`, sem contar no veredito.
 
 Há achado `latencia` quando o p95 da candidata é **mais de 50% maior E pelo
 menos 20 ms acima** da base (limites configuráveis). Essa regra é avaliada

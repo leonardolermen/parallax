@@ -61,5 +61,7 @@ func validarTroca(t captura.Troca) error {
 	return validarCabecalhos(t.CabecalhosResposta)
 }
 func pular(t captura.Troca, c Config) bool {
-	return t.CorpoRequisicaoTruncado || (!c.PermitirInseguros && t.Metodo != "GET" && t.Metodo != "HEAD" && t.Metodo != "OPTIONS")
+	return t.CorpoRequisicaoTruncado || (!c.PermitirInseguros && !metodoSeguro(t.Metodo))
 }
+
+func metodoSeguro(m string) bool { return m == "GET" || m == "HEAD" || m == "OPTIONS" }
