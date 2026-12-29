@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"sort"
 
 	"github.com/leonardolermen/parallax/internal/platform"
 	"github.com/leonardolermen/parallax/pkg/veredito"
@@ -21,6 +20,9 @@ type Estatisticas struct {
 	Puladas     int                `json:"puladas"`
 	Incompletas int                `json:"incompletas"`
 	Latencia    veredito.Latencias `json:"latencia"`
+	// LatenciaInconclusiva são os endpoints com suspeita de latência que não
+	// deu para medir de novo; não viram achado.
+	LatenciaInconclusiva []string `json:"latencia_inconclusiva,omitempty"`
 }
 type Resultado struct {
 	ID           string            `json:"id"`
@@ -52,11 +54,7 @@ func Repetir(ctx context.Context, c Config, r io.Reader) (Resultado, error) {
 		return out, fmt.Errorf("motor: repetir: %w", err)
 	}
 	out.ID = platform.NovoID()
-	type grupo struct {
-		base, candidata []float64
-		exemplo         par
-	}
-	grupos := map[string]*grupo{}
+	grupos := map[string]*grupoLatencia{}
 	var bs, cs []float64
 	for _, p := range ps {
 		if p.pulada {
@@ -82,27 +80,19 @@ func Repetir(ctx context.Context, c Config, r io.Reader) (Resultado, error) {
 		ep := Endpoint(p.troca.Metodo, p.troca.Caminho)
 		g := grupos[ep]
 		if g == nil {
-			g = &grupo{exemplo: p}
+			g = &grupoLatencia{}
 			grupos[ep] = g
 		}
+		g.pares = append(g.pares, p)
 		g.base = append(g.base, p.base.LatenciaMs)
 		g.candidata = append(g.candidata, p.candidata.LatenciaMs)
 	}
 	out.Estatisticas.Latencia = latencias(bs, cs)
-	keys := make([]string, 0, len(grupos))
-	for k := range grupos {
-		keys = append(keys, k)
+	achados, inconclusivos, err := medirLatencias(ctx, c, grupos)
+	if err != nil {
+		return out, fmt.Errorf("motor: medir latência: %w", err)
 	}
-	sort.Strings(keys)
-	for _, ep := range keys {
-		g := grupos[ep]
-		l := latencias(g.base, g.candidata)
-		if ok, o := Regressao(l.Base.P95, l.Candidata.P95, c); ok {
-			b, a := g.exemplo.base.Lado, g.exemplo.candidata.Lado
-			b.LatenciaMs = l.Base.P95
-			a.LatenciaMs = l.Candidata.P95
-			out.Achados = append(out.Achados, veredito.Achado{Tipo: veredito.Latencia, Origem: o, Endpoint: ep, Reproducao: curl(g.exemplo.troca, c), Base: b, Candidata: a})
-		}
-	}
+	out.Achados = append(out.Achados, achados...)
+	out.Estatisticas.LatenciaInconclusiva = inconclusivos
 	return out, nil
 }

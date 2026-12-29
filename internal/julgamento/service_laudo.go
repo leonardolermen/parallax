@@ -80,6 +80,14 @@ func EscreverLaudo(w io.Writer, e Execucao, v veredito.Veredito) error {
 		p("\n")
 	}
 
+	if len(est.LatenciaInconclusiva) > 0 {
+		p("Suspeitas sem amostras suficientes para confirmar (não contam no veredito):\n\n")
+		for _, ep := range est.LatenciaInconclusiva {
+			p("- %s\n", ep)
+		}
+		p("\n")
+	}
+
 	p("## Diferenças por endpoint\n\n")
 	if len(diferencas) == 0 {
 		p("Nenhuma.\n\n")

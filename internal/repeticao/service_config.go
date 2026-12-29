@@ -22,10 +22,13 @@ type Config struct {
 	PermitirInseguros  bool
 	Cabecalhos         http.Header
 	MaxCorpo           int64
+	// AmostrasLatencia é quantas medições de cada lado confirmam uma
+	// suspeita de regressão de latência, depois do aquecimento.
+	AmostrasLatencia int
 }
 
 func ConfigPadrao() Config {
-	return Config{Trabalhadores: 4, Timeout: 10 * time.Second, PercentualLatencia: 50, MinimoLatenciaMs: 20, MaxCorpo: 1048576}
+	return Config{Trabalhadores: 4, Timeout: 10 * time.Second, PercentualLatencia: 50, MinimoLatenciaMs: 20, MaxCorpo: 1048576, AmostrasLatencia: 20}
 }
 
 func (c Config) Validar() error {
@@ -48,6 +51,9 @@ func (c Config) Validar() error {
 	}
 	if c.Trabalhadores <= 0 || c.Timeout <= 0 || c.MaxCorpo <= 0 || c.MaxCorpo == math.MaxInt64 {
 		return fmt.Errorf("motor: workers, timeout e max-body devem ser positivos")
+	}
+	if c.AmostrasLatencia <= 0 {
+		return fmt.Errorf("motor: latency-samples deve ser positivo")
 	}
 	for nome, n := range map[string]float64{"latency-pct": c.PercentualLatencia, "latency-min-ms": c.MinimoLatenciaMs, "latency-max-ms": c.LimiteAbsolutoMs} {
 		if math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || (n == 0 && nome != "latency-max-ms") {
